@@ -499,9 +499,10 @@ PAGES.login = {
             ? label + '-Anmeldung ist noch nicht aktiviert. Der Betreiber muss sie in Supabase einschalten.' : error.message);
         }),
       }, label + ' ' + (registering ? 'registrieren' : 'anmelden'));
-      el.replaceChildren(h('div', { class: 'stack card' },
+      el.replaceChildren(!(moduleOn('login_google') || moduleOn('login_microsoft')) ? null : h('div', { class: 'stack card' },
         h('p', { class: 'muted' }, 'Schnell: mit deinem Google- oder Microsoft-Konto'),
-        social('google', 'Google'), social('azure', 'Microsoft'),
+        moduleOn('login_google') ? social('google', 'Google') : null,
+        moduleOn('login_microsoft') ? social('azure', 'Microsoft') : null,
         h('p', { class: 'muted' }, 'oder mit E-Mail und Passwort:')), h('form', {
         class: 'stack card',
         onsubmit: (e) => {

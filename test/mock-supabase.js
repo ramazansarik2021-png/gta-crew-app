@@ -4,7 +4,7 @@
   const iso = (h) => new Date(Date.now() + h * 3600000).toISOString();
   const db = {
     settings: [{ id: 1, crew_name: 'Test Crew', crew_tag: 'TST', crew_color: '#2ecc71', ticker_text: 'Testmeldung läuft', invite_url: '', invite_label: 'Community beitreten', registration_open: true, weekly: { bonus: '2x Heists', podium: 'Auto', gunvan: 'Rakete' }, info: {},
-      modules: { ticker: true, members: true, leaderboard: true, heists: true, calc: true, garage: true, lending: true, wanted: true, snapmatic: true, weekly: true, help: true, watchparty: true, apply: true, info: true, alerts: true } }],
+      modules: { ticker: true, members: true, leaderboard: true, heists: true, calc: true, garage: true, lending: true, wanted: true, snapmatic: true, weekly: true, help: true, watchparty: true, apply: true, info: true, alerts: true, login_google: true, login_microsoft: true } }],
     profiles: [
       { id: uid(1), display_name: 'Boss', platform: 'ps5', role: 'superadmin', created_at: iso(-100) },
       { id: uid(2), display_name: 'Neuling', platform: 'pc', role: 'pending', created_at: iso(-50) },

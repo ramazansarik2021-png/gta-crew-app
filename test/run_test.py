@@ -52,7 +52,7 @@ with sync_playwright() as p:
         # Module
         nav_before = pg.locator('#nav-list a').count()
         pg.goto('http://127.0.0.1:8765/index.html#/admin/modules'); pg.wait_for_selector('.switch-list')
-        check('15 Modul-Schalter', pg.locator('.switch-list input').count() == 15)
+        check('17 Modul-Schalter', pg.locator('.switch-list input').count() == 17)
         pg.locator('.switch-list label', has_text='Most Wanted').locator('input').uncheck(); pg.wait_for_timeout(200)
         check('Wanted-Modul aus: Menü schrumpft', pg.locator('#nav-list a').count() == nav_before - 1)
         pg.locator('.switch-list label', has_text='Crew-Fuhrpark').locator('input').uncheck(); pg.wait_for_timeout(200)
