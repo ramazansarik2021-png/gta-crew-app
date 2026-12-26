@@ -4,7 +4,7 @@
   const iso = (h) => new Date(Date.now() + h * 3600000).toISOString();
   const db = {
     settings: [{ id: 1, crew_name: 'Test Crew', crew_tag: 'TST', crew_color: '#2ecc71', ticker_text: 'Testmeldung läuft', invite_url: '', invite_label: 'Community beitreten', registration_open: true, weekly: { bonus: '2x Heists', podium: 'Auto', gunvan: 'Rakete' }, info: {},
-      modules: { ticker: true, members: true, leaderboard: true, heists: true, calc: true, garage: true, lending: true, wanted: true, snapmatic: true, weekly: true, help: true, watchparty: true, apply: true, info: true, alerts: true, timer: true, reports: true, polls: true, login_google: true, login_microsoft: true } }],
+      modules: { ticker: true, members: true, leaderboard: true, heists: true, calc: true, garage: true, lending: true, wanted: true, snapmatic: true, weekly: true, help: true, watchparty: true, apply: true, info: true, alerts: true, timer: true, reports: true, polls: true, calendar: true, login_google: true, login_microsoft: true } }],
     profiles: [
       { id: uid(1), display_name: 'Boss', platform: 'ps5', role: 'superadmin', created_at: iso(-100) },
       { id: uid(2), display_name: 'Neuling', platform: 'pc', role: 'pending', created_at: iso(-50) },
@@ -14,7 +14,7 @@
     event_signups: [], garage: [{ id: 'g1', owner_id: uid(3), owner_name: 'Mitglied', name: 'Zentorno', plate: 'TST 1', platform: 'ps5', description: '', image_url: '', lendable: true }],
     loans: [], wanted: [], snapmatic: [], announcements: [], help_posts: [], help_helpers: [], watchparties: [], watch_viewers: [],
     timer_tasks: [{ id: 't1', title: 'Cayo Finale', category: 'Heists', cooldown_minutes: 144, note: '', sort: 10 }, { id: 't2', title: 'Tresor', category: 'Geschäfte', cooldown_minutes: 48, note: '', sort: 20 }],
-    timer_done: [], reports: [], polls: [{ id: 'p1', question: 'Welcher Heist?', options: ['Casino', 'Cayo'], closes_at: null, created_at: iso(-3) }], poll_votes: [],
+    timer_done: [], calendar_entries: [{ id: 'c1', title: 'Crew-Treffen', starts_at: new Date(new Date().getFullYear(), new Date().getMonth(), 15, 20, 0).toISOString(), note: '' }], reports: [], polls: [{ id: 'p1', question: 'Welcher Heist?', options: ['Casino', 'Cayo'], closes_at: null, created_at: iso(-3) }], poll_votes: [],
     applications: [{ id: 'a1', user_id: uid(2), gamertag: 'Neuling', discord: 'neu#1', level: 50, platform: 'pc', strengths: 'Fahren', rules_accepted: true, status: 'offen', created_at: iso(-5) }],
   };
   const joins = { profiles: ['user_id', 'host_id', 'borrower_id', 'id'], garage: ['car_id'] };
@@ -34,6 +34,8 @@
       upsert(p) { st.op = 'upsert'; st.payload = p; return b; },
       delete() { st.op = 'delete'; return b; },
       eq(k, v) { st.filters.push((r) => r[k] === v); return b; },
+      gte(k, v) { st.filters.push((r) => r[k] >= v); return b; },
+      lt(k, v) { st.filters.push((r) => r[k] < v); return b; },
       gt(k, v) { st.filters.push((r) => r[k] > v); return b; },
       in(k, v) { st.filters.push((r) => v.includes(r[k])); return b; },
       order(k, o) { st.order = [k, !(o && o.ascending === false)]; return b; },

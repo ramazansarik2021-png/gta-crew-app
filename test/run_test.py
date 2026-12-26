@@ -28,7 +28,7 @@ with sync_playwright() as p:
         tag = f'[{width}] '
         check(tag + 'Startseite mit Crew-Name', 'test crew' in pg.inner_text('.hero').lower())
         check(tag + 'Ticker sichtbar', 'Testmeldung' in pg.inner_text('#ticker'))
-        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'timer', 'polls', 'report', 'community', 'apply', 'info', 'login']:
+        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'timer', 'calendar', 'polls', 'report', 'community', 'apply', 'info', 'login']:
             pg.goto(f'http://127.0.0.1:8765/index.html#/{r}'); pg.wait_for_timeout(250)
             if r == 'community': guest = pg.inner_text('main')
         check(tag + 'Gast sieht Community-Sperre', 'melde dich an' in guest.lower())
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         # Module
         nav_before = pg.locator('#nav-list a').count()
         pg.goto('http://127.0.0.1:8765/index.html#/admin/modules'); pg.wait_for_selector('.switch-list')
-        check('20 Modul-Schalter', pg.locator('.switch-list input').count() == 20)
+        check('21 Modul-Schalter', pg.locator('.switch-list input').count() == 21)
         pg.locator('.switch-list label', has_text='Most Wanted').locator('input').uncheck(); pg.wait_for_timeout(200)
         check('Wanted-Modul aus: Menü schrumpft', pg.locator('#nav-list a').count() == nav_before - 1)
         pg.locator('.switch-list label', has_text='Crew-Fuhrpark').locator('input').uncheck(); pg.wait_for_timeout(200)
@@ -102,6 +102,11 @@ with sync_playwright() as p:
         sb = pg.get_attribute('iframe', 'sandbox')
         check('Sandbox ohne Popups und Top-Navigation', 'allow-popups' not in sb and 'allow-top-navigation' not in sb)
         pg.screenshot(path=os.path.join(root, 'test/room.png'))
+
+        pg.goto('http://127.0.0.1:8765/index.html#/calendar'); pg.wait_for_selector('.cal-grid')
+        check('Kalender zeigt eigenen Termin', pg.locator('.cal-chip--termin', has_text='Crew-Treffen').count() >= 1)
+        pg.click('a[aria-label="Nächster Monat"]'); pg.wait_for_timeout(300)
+        check('Kalender blättert (Monat ohne Termin)', 'steht nichts an' in pg.inner_text('main'))
 
         # Meldestelle, Umfrage
         pg.goto('http://127.0.0.1:8765/index.html#/report'); pg.wait_for_selector('textarea')

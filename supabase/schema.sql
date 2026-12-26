@@ -836,3 +836,26 @@ grant execute on function gtac.poll_counts(uuid) to authenticated;
 revoke execute on function gtac.reports_limit() from public, anon, authenticated;
 
 update gtac.settings set modules = modules || '{"reports": true, "polls": true}'::jsonb where id = 1;
+
+-- 13. Crew-Kalender (eigene Termine; Heists und Watchpartys kommen aus ihren Tabellen)
+create table if not exists gtac.calendar_entries (
+  id         uuid primary key default gen_random_uuid(),
+  title      text not null check (char_length(title) between 1 and 80),
+  starts_at  timestamptz not null,
+  note       text not null default '' check (char_length(note) <= 300),
+  created_at timestamptz not null default now()
+);
+
+alter table gtac.calendar_entries enable row level security;
+
+drop policy if exists content_read on gtac.calendar_entries;
+create policy content_read on gtac.calendar_entries for select
+  using (gtac.module_on('calendar') or gtac.is_admin());
+drop policy if exists content_admin on gtac.calendar_entries;
+create policy content_admin on gtac.calendar_entries for all
+  using (gtac.is_admin()) with check (gtac.is_admin());
+
+grant select on gtac.calendar_entries to anon, authenticated;
+grant insert, update, delete on gtac.calendar_entries to authenticated;
+
+update gtac.settings set modules = modules || '{"calendar": true}'::jsonb where id = 1;

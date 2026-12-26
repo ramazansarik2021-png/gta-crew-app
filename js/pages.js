@@ -6,6 +6,7 @@ const NAV = [
   { route: 'crew', title: 'Crew', text: 'Wer bei uns fährt, fliegt und hackt.', modules: ['members', 'leaderboard'], color: '#1f6f45' },
   { route: 'heists', title: 'Heists', text: 'Eintragen, Rolle wählen, Beute aufteilen.', modules: ['heists', 'calc'], color: '#8a6d0b' },
   { route: 'timer', title: 'Timer', text: 'Was ist erledigt, was ist wieder bereit?', modules: ['timer'], color: '#a5481a' },
+  { route: 'calendar', title: 'Kalender', text: 'Alle Termine der Crew auf einen Blick.', modules: ['calendar'], color: '#1c5a7a' },
   { route: 'polls', title: 'Umfragen', text: 'Die Crew entscheidet mit.', modules: ['polls'], color: '#7a5a12' },
   { route: 'report', title: 'Melden', text: 'Probleme, Regelverstöße oder Ideen vertraulich melden.', modules: ['reports'], color: '#6b2330' },
   { route: 'garage', title: 'Fuhrpark', text: 'Die Garagen unserer Mitglieder.', modules: ['garage'], color: '#1d5b86' },
@@ -669,5 +670,62 @@ PAGES.polls = {
         }),
         !vote && open ? h('p', { class: 'muted' }, 'Ergebnisse siehst du nach deiner Stimme.') : h('p', { class: 'muted' }, total + ' Stimmen'));
     })) : empty('Gerade läuft keine Umfrage.'));
+  },
+};
+
+
+/* ----------------------------------------------------------------- Kalender */
+PAGES.calendar = {
+  title: 'Crew-Kalender', text: NAV.find((n) => n.route === 'calendar').text,
+  async run(el, arg) {
+    const now = new Date();
+    const m = /^(\d{4})-(\d{2})$/.exec(arg || '');
+    let year = m ? Number(m[1]) : now.getFullYear();
+    let month = m ? Number(m[2]) - 1 : now.getMonth();
+    if (month < 0 || month > 11) { year = now.getFullYear(); month = now.getMonth(); }
+    const first = new Date(year, month, 1);
+    const next = new Date(year, month + 1, 1);
+    const key = (y, mo) => y + '-' + String(mo + 1).padStart(2, '0');
+    const prevKey = key(...(month === 0 ? [year - 1, 11] : [year, month - 1]));
+    const nextKey = key(...(month === 11 ? [year + 1, 0] : [year, month + 1]));
+    const range = (query, col) => query.gte(col, first.toISOString()).lt(col, next.toISOString()).order(col);
+
+    const items = [];
+    (await q(range(G.sb.from('calendar_entries').select('*'), 'starts_at'))).forEach((r) => items.push({ at: r.starts_at, kind: 'termin', title: r.title, note: r.note, href: null }));
+    if (moduleOn('heists')) (await q(range(G.sb.from('events').select('*'), 'starts_at'))).forEach((r) => items.push({ at: r.starts_at, kind: 'heist', title: r.title, note: money(r.payout), href: '#/heists' }));
+    if (moduleOn('watchparty') && can.member()) (await q(range(G.sb.from('watchparties').select('*'), 'starts_at'))).forEach((r) => items.push({ at: r.starts_at, kind: 'party', title: r.title, note: '', href: '#/community/' + r.id }));
+    items.sort((a, b) => new Date(a.at) - new Date(b.at));
+
+    const LABEL = { termin: 'Termin', heist: 'Heist', party: 'Watchparty' };
+    const chip = (it) => {
+      const time = new Date(it.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      const inner = [h('b', null, time + ' '), it.title];
+      return it.href ? h('a', { class: 'cal-chip cal-chip--' + it.kind, href: it.href, title: LABEL[it.kind] }, inner)
+        : h('span', { class: 'cal-chip cal-chip--' + it.kind, title: LABEL[it.kind] }, inner);
+    };
+
+    const offset = (first.getDay() + 6) % 7; // Montag zuerst
+    const days = new Date(year, month + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < offset; i++) cells.push(h('div', { class: 'cal-cell cal-cell--empty' }));
+    for (let d = 1; d <= days; d++) {
+      const todays = items.filter((it) => new Date(it.at).getDate() === d);
+      const isToday = d === now.getDate() && month === now.getMonth() && year === now.getFullYear();
+      cells.push(h('div', { class: 'cal-cell' + (isToday ? ' cal-cell--today' : '') }, h('span', { class: 'cal-day' }, d), todays.map(chip)));
+    }
+
+    el.replaceChildren(
+      h('div', { class: 'cal-head' },
+        h('a', { class: 'btn btn--ghost', href: '#/calendar/' + prevKey, 'aria-label': 'Vorheriger Monat' }, '←'),
+        h('h2', null, first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })),
+        h('a', { class: 'btn btn--ghost', href: '#/calendar/' + nextKey, 'aria-label': 'Nächster Monat' }, '→'),
+        h('a', { class: 'btn btn--ghost', href: '#/calendar' }, 'Heute')),
+      h('div', { class: 'cal-legend' }, Object.entries(LABEL).map(([k, l]) => h('span', { class: 'cal-chip cal-chip--' + k }, l))),
+      h('div', { class: 'cal-grid cal-grid--head' }, ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => h('div', null, d))),
+      h('div', { class: 'cal-grid' }, cells),
+      h('h3', { style: 'margin-top:28px' }, 'Termine in diesem Monat'),
+      items.length ? h('ul', { class: 'list' }, items.map((it) => h('li', null,
+        h('span', null, fmtDate(it.at) + ' · ', h('strong', null, it.title), it.note ? ' · ' + it.note : ''),
+        h('span', { class: 'tag' }, LABEL[it.kind])))) : empty('In diesem Monat steht nichts an.'));
   },
 };

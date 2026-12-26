@@ -59,6 +59,10 @@ const CONTENT = {
       ['sort', 'Reihenfolge (kleiner = weiter oben)', 'number', {}], ['note', 'Hinweis', 'text', { maxlength: 200 }],
     ],
   },
+  calendar_entries: {
+    title: 'Kalender-Termine', module: 'calendar', order: ['starts_at', false], label: (r) => r.title + ' · ' + fmtDate(r.starts_at),
+    fields: [['title', 'Titel', 'text', { required: true, maxlength: 80 }], ['starts_at', 'Beginn', 'datetime', { required: true }], ['note', 'Hinweis', 'text', { maxlength: 300 }]],
+  },
   polls: {
     title: 'Umfragen', module: 'polls', order: ['created_at', false], label: (r) => r.question + ' (' + r.options.length + ' Antworten)',
     fields: [['question', 'Frage', 'text', { required: true, maxlength: 200 }], ['options', 'Antworten', 'lines', {}], ['closes_at', 'Endet (leer = offen)', 'datetime', {}]],
@@ -109,7 +113,7 @@ function contentEditor(table, redraw) {
         e.preventDefault();
         const data = {};
         parts.forEach((p) => { data[p.spec[0]] = readField(p.spec, p.input); });
-        if (table === 'events' && !data.starts_at) { notice('Bitte einen Starttermin angeben.', 'error'); return; }
+        if ((table === 'events' || table === 'calendar_entries') && !data.starts_at) { notice('Bitte einen Starttermin angeben.', 'error'); return; }
         act(() => q(row ? G.sb.from(table).update(data).eq('id', row.id) : G.sb.from(table).insert(data)), 'Gespeichert.', redraw);
       },
     }, h('h4', null, row ? 'Bearbeiten' : 'Neu anlegen'), parts.map((p) => p.node),
