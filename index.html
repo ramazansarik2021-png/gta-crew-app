@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>GTA Crew</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main" style="position:absolute;left:-999px">Zum Inhalt</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href="#/"><b id="logo-tag"></b><span id="logo-name">GTA Crew</span></a>
+      <button class="icon-btn" id="vice-toggle" type="button" aria-pressed="false" title="Vice-City-Modus">🌴</button>
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav">Menü</button>
+      <nav class="main-nav" id="main-nav" aria-label="Hauptmenü"><ul id="nav-list"></ul></nav>
+    </div>
+  </header>
+  <div id="ticker"></div>
+  <div id="head"></div>
+  <main id="main" class="wrap" tabindex="-1" style="padding-block:32px"><p class="muted">Lade …</p></main>
+  <footer class="site-footer"><div class="wrap"><p id="footer-text"></p><p id="footer-links"></p></div></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/lib.js"></script>
+  <script src="js/pages.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
