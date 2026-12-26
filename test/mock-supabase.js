@@ -79,6 +79,7 @@
   }
 
   const rpcs = {
+    ensure_profile: () => null,
     admin_list_users: () => db.profiles.map((p) => ({ ...p, email: p.display_name.toLowerCase() + '@example.com' })),
     accept_application: ({ p_id }) => { const a = db.applications.find((x) => x.id === p_id); a.status = 'angenommen'; db.profiles.find((p) => p.id === a.user_id).role = 'member'; return null; },
     loan_action: ({ p_loan, p_action }) => { const l = db.loans.find((x) => x.id === p_loan); if (p_action === 'confirm') l.status = 'bestaetigt'; else db.loans.splice(db.loans.indexOf(l), 1); return null; },

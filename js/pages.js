@@ -417,8 +417,8 @@ async function watchRoom(el, id, redraw) {
   await draw();
   // Live-Aktualisierung: Änderungen des Raumleiters erscheinen sofort
   const channel = G.sb.channel('room-' + id)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'watchparties', filter: 'id=eq.' + id }, () => draw())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'watch_viewers', filter: 'party_id=eq.' + id }, () => draw())
+    .on('postgres_changes', { event: '*', schema: 'gtac', table: 'watchparties', filter: 'id=eq.' + id }, () => draw())
+    .on('postgres_changes', { event: '*', schema: 'gtac', table: 'watch_viewers', filter: 'party_id=eq.' + id }, () => draw())
     .subscribe();
   onLeave(() => G.sb.removeChannel(channel));
 }
