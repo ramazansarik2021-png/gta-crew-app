@@ -793,7 +793,8 @@ alter table gtac.poll_votes enable row level security;
 
 drop policy if exists reports_insert on gtac.reports;
 create policy reports_insert on gtac.reports for insert to authenticated
-  with check ((user_id = auth.uid() or user_id is null) and status = 'neu' and gtac.module_on('reports'));
+  with check ((user_id = auth.uid() or user_id is null) and status = 'neu'
+              and gtac.module_on('reports') and gtac.is_member());
 drop policy if exists reports_admin on gtac.reports;
 create policy reports_admin on gtac.reports for all
   using (gtac.is_admin()) with check (gtac.is_admin());

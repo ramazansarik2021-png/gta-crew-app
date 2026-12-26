@@ -618,7 +618,8 @@ PAGES.timer = {
 PAGES.report = {
   title: 'Meldestelle', text: 'Vertraulich: Nur die Crew-Leitung liest mit.',
   async run(el) {
-    if (!G.user) { el.replaceChildren(loginHint('Zum Melden')); return; }
+    const gate = memberGate('Die Meldestelle ist nur für Crew-Mitglieder.');
+    if (gate) { el.replaceChildren(gate); return; }
     const category = select('category', { problem: 'Problem', regelverstoss: 'Regelverstoß', idee: 'Idee oder Vorschlag', sonstiges: 'Sonstiges' }, 'problem');
     const body = h('textarea', { required: true, rows: 6, minlength: 5, maxlength: 2000, placeholder: 'Was ist passiert? Wer war beteiligt? Wann?' });
     const anon = h('input', { type: 'checkbox' });
