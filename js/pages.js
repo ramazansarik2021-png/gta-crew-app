@@ -6,6 +6,8 @@ const NAV = [
   { route: 'crew', title: 'Crew', text: 'Wer bei uns fährt, fliegt und hackt.', modules: ['members', 'leaderboard'], color: '#1f6f45' },
   { route: 'heists', title: 'Heists', text: 'Eintragen, Rolle wählen, Beute aufteilen.', modules: ['heists', 'calc'], color: '#8a6d0b' },
   { route: 'timer', title: 'Timer', text: 'Was ist erledigt, was ist wieder bereit?', modules: ['timer'], color: '#a5481a' },
+  { route: 'polls', title: 'Umfragen', text: 'Die Crew entscheidet mit.', modules: ['polls'], color: '#7a5a12' },
+  { route: 'report', title: 'Melden', text: 'Probleme, Regelverstöße oder Ideen vertraulich melden.', modules: ['reports'], color: '#6b2330' },
   { route: 'garage', title: 'Fuhrpark', text: 'Die Garagen unserer Mitglieder.', modules: ['garage'], color: '#1d5b86' },
   { route: 'wanted', title: 'Wanted', text: 'Offene Kopfgelder der Crew.', modules: ['wanted'], color: '#8e2b22' },
   { route: 'snapmatic', title: 'Snapmatic', text: 'Die besten Aufnahmen aus Los Santos.', modules: ['snapmatic'], color: '#5d2f82' },
@@ -574,6 +576,15 @@ PAGES.timer = {
     const readyAt = (task) => (done[task.id] ? new Date(done[task.id]).getTime() + task.cooldown_minutes * 60000 : 0);
     const isReady = (task) => readyAt(task) <= Date.now();
 
+    const notifyOn = () => { try { return localStorage.getItem('gtac_timer_notify') === '1' && 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; } };
+    const onReady = (task) => { if (notifyOn()) { try { new Notification('GTA Timer: ' + task.title + ' ist wieder bereit'); } catch (e) { /* ignorieren */ } } redraw(); };
+    const toggleNotify = async () => {
+      if (!('Notification' in window)) throw new Error('Dein Browser unterstützt keine Benachrichtigungen.');
+      if (notifyOn()) { localStorage.setItem('gtac_timer_notify', '0'); return; }
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('Benachrichtigungen sind im Browser nicht erlaubt.');
+      localStorage.setItem('gtac_timer_notify', '1');
+    };
     const ready = tasks.filter(isReady).length;
     const summary = h('p', { class: 'notice' }, tasks.length
       ? '✅ ' + ready + ' bereit · ⏳ ' + (tasks.length - ready) + ' wartet noch'
@@ -587,7 +598,7 @@ PAGES.timer = {
         h('h3', null, task.title),
         h('p', { class: 'muted' }, 'Wartezeit: ' + (task.cooldown_minutes >= 60 ? Math.floor(task.cooldown_minutes / 60) + ' Std ' + (task.cooldown_minutes % 60 ? task.cooldown_minutes % 60 + ' Min' : '') : task.cooldown_minutes + ' Min')),
         ok ? (done[task.id] ? h('p', null, 'Zuletzt erledigt: ' + fmtDate(done[task.id])) : h('p', { class: 'muted' }, 'Noch nie erledigt.'))
-          : h('p', null, 'Wieder bereit in ', countdown(new Date(readyAt(task)).toISOString(), redraw)),
+          : h('p', null, 'Wieder bereit in ', countdown(new Date(readyAt(task)).toISOString(), () => onReady(task))),
         task.note ? h('p', { class: 'muted' }, task.note) : null,
         h('div', { class: 'actions' },
           h('button', { class: 'btn', type: 'button', onclick: () => act(() => markDone(task), 'Als erledigt gemerkt.', redraw) }, ok ? '✔ Erledigt' : '↻ Neu starten'),
@@ -595,7 +606,67 @@ PAGES.timer = {
     };
 
     el.replaceChildren(summary,
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => act(toggleNotify, null, redraw) }, notifyOn() ? '🔔 Erinnerungen: an' : '🔕 Erinnerungen: aus'),
+        h('small', { class: 'muted' }, 'Meldet sich nur, solange diese Seite in einem Browser-Tab geöffnet ist.')),
       loggedIn ? null : h('p', { class: 'muted' }, 'Ohne Anmeldung speichert dein Browser den Stand nur auf diesem Gerät. Mit Anmeldung ist er überall gleich.'),
       categories.map((c) => [h('h2', { style: 'margin-top:28px' }, c), h('div', { class: 'grid' }, tasks.filter((t) => t.category === c).map(card))]));
+  },
+};
+
+
+/* ----------------------------------------------------------- Meldestelle */
+PAGES.report = {
+  title: 'Meldestelle', text: 'Vertraulich: Nur die Crew-Leitung liest mit.',
+  async run(el) {
+    if (!G.user) { el.replaceChildren(loginHint('Zum Melden')); return; }
+    const category = select('category', { problem: 'Problem', regelverstoss: 'Regelverstoß', idee: 'Idee oder Vorschlag', sonstiges: 'Sonstiges' }, 'problem');
+    const body = h('textarea', { required: true, rows: 6, minlength: 5, maxlength: 2000, placeholder: 'Was ist passiert? Wer war beteiligt? Wann?' });
+    const anon = h('input', { type: 'checkbox' });
+    el.replaceChildren(h('form', {
+      class: 'stack card', style: 'max-width:620px',
+      onsubmit: (e) => {
+        e.preventDefault();
+        act(() => q(G.sb.from('reports').insert({ user_id: anon.checked ? null : G.user.id, category: category.value, body: body.value.trim() })),
+          'Danke, deine Meldung ist bei der Crew-Leitung angekommen.', () => { body.value = ''; });
+      },
+    }, field('Art der Meldung', category), field('Deine Meldung', body),
+    h('label', { class: 'check' }, anon, h('span', null, 'Anonym senden (die Leitung sieht meinen Namen nicht)')),
+    h('p', { class: 'muted' }, 'Nur Admins können Meldungen lesen. Du siehst sie danach nicht mehr selbst, auch nicht wenn du sie nicht anonym sendest. Bei Gefahr oder Straftaten wende dich bitte an die zuständigen Stellen, nicht nur an die Crew.'),
+    h('button', { class: 'btn' }, 'Meldung absenden')));
+  },
+};
+
+/* -------------------------------------------------------------- Umfragen */
+PAGES.polls = {
+  title: 'Crew-Umfragen', text: NAV.find((n) => n.route === 'polls').text,
+  async run(el, arg, redraw) {
+    const gate = memberGate('Umfragen sind nur für Mitglieder.');
+    if (gate) { el.replaceChildren(gate); return; }
+    const polls = await q(G.sb.from('polls').select('*').order('created_at', { ascending: false }).limit(30));
+    const mine = polls.length ? await q(G.sb.from('poll_votes').select('*').eq('user_id', G.user.id).in('poll_id', polls.map((p) => p.id))) : [];
+    const counts = {};
+    for (const p of polls) {
+      counts[p.id] = {};
+      (await q(G.sb.rpc('poll_counts', { p_poll: p.id }))).forEach((r) => { counts[p.id][r.option] = Number(r.votes); });
+    }
+    el.replaceChildren(polls.length ? h('div', { class: 'grid grid--wide' }, polls.map((p) => {
+      const vote = mine.find((v) => v.poll_id === p.id);
+      const open = !p.closes_at || new Date(p.closes_at) > new Date();
+      const total = Object.values(counts[p.id]).reduce((a, b) => a + b, 0);
+      return h('article', { class: 'card' }, h('span', { class: 'tag tag--' + (open ? 'ok' : 'abgeschlossen') }, open ? 'Offen' : 'Beendet'),
+        h('h3', null, p.question), p.closes_at ? h('p', { class: 'muted' }, (open ? 'Endet am ' : 'Beendet am ') + fmtDate(p.closes_at)) : null,
+        p.options.map((text, i) => {
+          const n = counts[p.id][i] || 0;
+          const pct = total ? Math.round(n * 100 / total) : 0;
+          const picked = vote && vote.option === i;
+          return h('div', { style: 'margin:8px 0' },
+            open ? h('button', { class: 'btn ' + (picked ? '' : 'btn--ghost'), type: 'button', style: 'width:100%;text-align:left',
+              onclick: () => act(() => q(G.sb.from('poll_votes').upsert({ poll_id: p.id, user_id: G.user.id, option: i }, { onConflict: 'poll_id,user_id' })), 'Stimme gespeichert.', redraw) }, (picked ? '✔ ' : '') + text)
+              : h('strong', null, (picked ? '✔ ' : '') + text),
+            (vote || !open) ? h('div', { style: 'background:var(--line,#333);border-radius:4px;margin-top:4px' },
+              h('div', { style: 'width:' + pct + '%;background:var(--green,#2ecc71);color:#000;padding:2px 6px;border-radius:4px;min-width:2.5em;font-size:.85em' }, pct + ' % (' + n + ')')) : null);
+        }),
+        !vote && open ? h('p', { class: 'muted' }, 'Ergebnisse siehst du nach deiner Stimme.') : h('p', { class: 'muted' }, total + ' Stimmen'));
+    })) : empty('Gerade läuft keine Umfrage.'));
   },
 };

@@ -28,7 +28,7 @@ with sync_playwright() as p:
         tag = f'[{width}] '
         check(tag + 'Startseite mit Crew-Name', 'test crew' in pg.inner_text('.hero').lower())
         check(tag + 'Ticker sichtbar', 'Testmeldung' in pg.inner_text('#ticker'))
-        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'timer', 'community', 'apply', 'info', 'login']:
+        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'timer', 'polls', 'report', 'community', 'apply', 'info', 'login']:
             pg.goto(f'http://127.0.0.1:8765/index.html#/{r}'); pg.wait_for_timeout(250)
             if r == 'community': guest = pg.inner_text('main')
         check(tag + 'Gast sieht Community-Sperre', 'melde dich an' in guest.lower())
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         # Module
         nav_before = pg.locator('#nav-list a').count()
         pg.goto('http://127.0.0.1:8765/index.html#/admin/modules'); pg.wait_for_selector('.switch-list')
-        check('18 Modul-Schalter', pg.locator('.switch-list input').count() == 18)
+        check('20 Modul-Schalter', pg.locator('.switch-list input').count() == 20)
         pg.locator('.switch-list label', has_text='Most Wanted').locator('input').uncheck(); pg.wait_for_timeout(200)
         check('Wanted-Modul aus: Menü schrumpft', pg.locator('#nav-list a').count() == nav_before - 1)
         pg.locator('.switch-list label', has_text='Crew-Fuhrpark').locator('input').uncheck(); pg.wait_for_timeout(200)
@@ -102,6 +102,16 @@ with sync_playwright() as p:
         sb = pg.get_attribute('iframe', 'sandbox')
         check('Sandbox ohne Popups und Top-Navigation', 'allow-popups' not in sb and 'allow-top-navigation' not in sb)
         pg.screenshot(path=os.path.join(root, 'test/room.png'))
+
+        # Meldestelle, Umfrage
+        pg.goto('http://127.0.0.1:8765/index.html#/report'); pg.wait_for_selector('textarea')
+        pg.fill('textarea', 'Das ist eine Testmeldung'); pg.locator('input[type=checkbox]').check(); pg.click('form button.btn'); pg.wait_for_timeout(300)
+        check('Anonyme Meldung gespeichert (ohne Benutzer)', pg.evaluate("__db.reports.length === 1 && __db.reports[0].user_id === null"))
+        pg.goto('http://127.0.0.1:8765/index.html#/polls'); pg.wait_for_selector('.card')
+        pg.click('button:has-text("Cayo")'); pg.wait_for_timeout(300)
+        check('Stimme gezählt und Ergebnis sichtbar', pg.evaluate("__db.poll_votes.length === 1") and '100 %' in pg.inner_text('main'))
+        pg.goto('http://127.0.0.1:8765/index.html#/admin/activity'); pg.wait_for_timeout(300)
+        check('Admin sieht die Meldung', 'Testmeldung' in pg.inner_text('main'))
 
         # Abmelden
         pg.goto('http://127.0.0.1:8765/index.html#/profile'); pg.wait_for_selector('button:has-text("Abmelden")'); pg.click('button:has-text("Abmelden")'); pg.wait_for_timeout(300)

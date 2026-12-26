@@ -733,3 +733,105 @@ select * from (values
   ('Nachtclub-Tresor leeren', 'Geschäfte', 48, 'Beispielwert: Zeit im Admin-Bereich anpassen.', 30)
 ) as v (title, category, cooldown_minutes, note, sort)
 where not exists (select 1 from gtac.timer_tasks);
+
+-- 12. Meldestelle (vertraulich) und Umfragen
+create table if not exists gtac.reports (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid references gtac.profiles (id) on delete set null,
+  category   text not null check (category in ('problem', 'regelverstoss', 'idee', 'sonstiges')),
+  body       text not null check (char_length(body) between 5 and 2000),
+  status     text not null default 'neu' check (status in ('neu', 'bearbeitet')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function gtac.reports_limit() returns trigger
+language plpgsql security definer set search_path = gtac as $$
+begin
+  if (select count(*) from gtac.reports where created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'Gerade sind zu viele Meldungen eingegangen. Bitte später erneut versuchen.';
+  end if;
+  if new.user_id is not null
+     and (select count(*) from gtac.reports where user_id = new.user_id and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Du hast in der letzten Stunde schon mehrere Meldungen gesendet.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists reports_limit on gtac.reports;
+create trigger reports_limit before insert on gtac.reports
+  for each row execute function gtac.reports_limit();
+
+create table if not exists gtac.polls (
+  id         uuid primary key default gen_random_uuid(),
+  question   text not null check (char_length(question) between 3 and 200),
+  options    text[] not null check (cardinality(options) between 2 and 8 and char_length(array_to_string(options, '|')) <= 600),
+  closes_at  timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists gtac.poll_votes (
+  id       uuid primary key default gen_random_uuid(),
+  poll_id  uuid not null references gtac.polls (id) on delete cascade,
+  user_id  uuid not null references gtac.profiles (id) on delete cascade,
+  option   int not null check (option between 0 and 7),
+  unique (poll_id, user_id)
+);
+
+create or replace function gtac.poll_counts(p_poll uuid)
+returns table (option int, votes bigint)
+language plpgsql security definer set search_path = gtac as $$
+begin
+  if not ((gtac.is_member() and gtac.module_on('polls')) or gtac.is_admin()) then
+    raise exception 'Nur für Mitglieder.';
+  end if;
+  return query select v.option, count(*) from gtac.poll_votes v where v.poll_id = p_poll group by v.option;
+end $$;
+
+alter table gtac.reports    enable row level security;
+alter table gtac.polls      enable row level security;
+alter table gtac.poll_votes enable row level security;
+
+drop policy if exists reports_insert on gtac.reports;
+create policy reports_insert on gtac.reports for insert to authenticated
+  with check ((user_id = auth.uid() or user_id is null) and status = 'neu' and gtac.module_on('reports'));
+drop policy if exists reports_admin on gtac.reports;
+create policy reports_admin on gtac.reports for all
+  using (gtac.is_admin()) with check (gtac.is_admin());
+
+drop policy if exists polls_read on gtac.polls;
+create policy polls_read on gtac.polls for select
+  using ((gtac.is_member() and gtac.module_on('polls')) or gtac.is_admin());
+drop policy if exists polls_admin on gtac.polls;
+create policy polls_admin on gtac.polls for all
+  using (gtac.is_admin()) with check (gtac.is_admin());
+
+drop policy if exists votes_read on gtac.poll_votes;
+create policy votes_read on gtac.poll_votes for select
+  using (user_id = auth.uid() or gtac.is_admin());
+drop policy if exists votes_write on gtac.poll_votes;
+create policy votes_write on gtac.poll_votes for insert
+  with check (user_id = auth.uid() and gtac.is_member() and gtac.module_on('polls')
+              and exists (select 1 from gtac.polls p where p.id = poll_id
+                          and (p.closes_at is null or p.closes_at > now())
+                          and option < cardinality(p.options)));
+drop policy if exists votes_update on gtac.poll_votes;
+create policy votes_update on gtac.poll_votes for update
+  using (user_id = auth.uid() and gtac.is_member())
+  with check (user_id = auth.uid() and gtac.is_member() and gtac.module_on('polls')
+              and exists (select 1 from gtac.polls p where p.id = poll_id
+                          and (p.closes_at is null or p.closes_at > now())
+                          and option < cardinality(p.options)));
+drop policy if exists votes_delete on gtac.poll_votes;
+create policy votes_delete on gtac.poll_votes for delete
+  using (user_id = auth.uid() or gtac.is_admin());
+
+grant insert on gtac.reports to authenticated;
+grant select, update, delete on gtac.reports to authenticated;
+grant select on gtac.polls to authenticated;
+grant insert, update, delete on gtac.polls to authenticated;
+grant select, insert, update, delete on gtac.poll_votes to authenticated;
+revoke execute on function gtac.poll_counts(uuid) from public, anon;
+grant execute on function gtac.poll_counts(uuid) to authenticated;
+revoke execute on function gtac.reports_limit() from public, anon, authenticated;
+
+update gtac.settings set modules = modules || '{"reports": true, "polls": true}'::jsonb where id = 1;

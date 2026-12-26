@@ -59,6 +59,10 @@ const CONTENT = {
       ['sort', 'Reihenfolge (kleiner = weiter oben)', 'number', {}], ['note', 'Hinweis', 'text', { maxlength: 200 }],
     ],
   },
+  polls: {
+    title: 'Umfragen', module: 'polls', order: ['created_at', false], label: (r) => r.question + ' (' + r.options.length + ' Antworten)',
+    fields: [['question', 'Frage', 'text', { required: true, maxlength: 200 }], ['options', 'Antworten', 'lines', {}], ['closes_at', 'Endet (leer = offen)', 'datetime', {}]],
+  },
   announcements: {
     title: 'Ankündigungen', module: 'alerts', order: ['created_at', false], label: (r) => r.title,
     fields: [['title', 'Titel', 'text', { required: true, maxlength: 100 }], ['body', 'Text', 'textarea', { maxlength: 500 }], ['expires_at', 'Läuft ab (leer = nie)', 'datetime', {}]],
@@ -70,6 +74,7 @@ function readField(spec, input) {
   const [key, , type] = spec;
   if (type === 'checkbox') return input.checked;
   if (type === 'multi') return [...input.querySelectorAll('input:checked')].map((i) => i.value);
+  if (type === 'lines') return input.value.split('\n').map((l) => l.trim()).filter(Boolean);
   if (type === 'number') return input.value === '' ? null : Number(input.value);
   if (type === 'datetime') return fromLocalInput(input.value);
   return input.value.trim();
@@ -80,6 +85,7 @@ function buildField(spec, row) {
   let input;
   if (type === 'select') input = select(key, opt.options, val);
   else if (type === 'textarea') input = h('textarea', { rows: 3, maxlength: opt.maxlength, value: val || '' });
+  else if (type === 'lines') input = h('textarea', { rows: 5, value: (val || []).join('\n'), placeholder: 'Eine Antwort pro Zeile (2 bis 8)' });
   else if (type === 'checkbox') {
     input = h('input', { type: 'checkbox', checked: !!val });
     return { input, node: h('label', { class: 'check' }, input, h('span', null, label)) };
@@ -255,12 +261,20 @@ ADMIN.activity = async (redraw) => {
     q(G.sb.from('watchparties').select('*, profiles(display_name)').gt('expires_at', nowIso()).order('starts_at')),
     q(G.sb.from('help_posts').select('*, profiles(display_name)').order('created_at', { ascending: false }).limit(30)),
   ]);
+  const reports = await q(G.sb.from('reports').select('*, profiles(display_name)').order('created_at', { ascending: false }).limit(50));
   const del = (table, id, text) => h('button', { class: 'btn btn--small btn--red', type: 'button', onclick: () => { if (confirm(text)) act(() => q(G.sb.from(table).delete().eq('id', id)), 'Entfernt.', redraw); } }, 'Entfernen');
   return h('div', null,
     h('h3', null, 'Verleih-Buchungen'), loans.length ? h('ul', { class: 'list' }, loans.map((l) => h('li', null,
       h('span', null, (l.garage ? l.garage.name : '?') + ' → ' + (l.profiles ? l.profiles.display_name : '?') + ' · ' + fmtDate(l.starts_at) + ' · ' + l.status), del('loans', l.id, 'Buchung entfernen?')))) : empty('Keine aktiven Buchungen.'),
     h('h3', { style: 'margin-top:24px' }, 'Watchpartys'), parties.length ? h('ul', { class: 'list' }, parties.map((p) => h('li', null,
       h('span', null, p.title + ' · Leiter: ' + (p.profiles ? p.profiles.display_name : '?')), del('watchparties', p.id, 'Watchparty beenden?')))) : empty('Keine laufende Watchparty.'),
+    h('h3', { style: 'margin-top:24px' }, 'Meldungen (' + reports.filter((r) => r.status === 'neu').length + ' neu)'),
+    reports.length ? h('div', { class: 'grid' }, reports.map((r) => h('article', { class: 'card' },
+      h('span', { class: 'tag tag--' + (r.status === 'neu' ? 'laeuft' : 'ok') }, r.status), ' ', h('span', { class: 'tag' }, r.category),
+      h('p', { class: 'muted' }, fmtDate(r.created_at) + ' · ' + (r.profiles ? r.profiles.display_name : 'anonym')), paragraphs(r.body),
+      h('div', { class: 'actions' },
+        r.status === 'neu' ? h('button', { class: 'btn btn--small', type: 'button', onclick: () => act(() => q(G.sb.from('reports').update({ status: 'bearbeitet' }).eq('id', r.id)), 'Erledigt.', redraw) }, 'Als bearbeitet markieren') : null,
+        del('reports', r.id, 'Meldung löschen?'))))) : empty('Keine Meldungen.'),
     h('h3', { style: 'margin-top:24px' }, 'Hilfe-Gesuche'), posts.length ? h('ul', { class: 'list' }, posts.map((p) => h('li', null,
       h('span', null, HELP_KINDS[p.kind] + ' · ' + (p.profiles ? p.profiles.display_name : '?') + ' · ' + p.note), del('help_posts', p.id, 'Gesuch löschen?')))) : empty('Keine Gesuche.'));
 };
