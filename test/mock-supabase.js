@@ -101,6 +101,7 @@
         session = { user: { id, email } }; try { sessionStorage.setItem(key(), id); } catch (e) {}
         emit('SIGNED_IN'); return { data: { session }, error: null };
       },
+      signInWithOAuth: async ({ provider }) => { window.__oauth = provider; return { data: {}, error: null }; },
       signUp: async () => ({ data: { session: null }, error: null }),
       signOut: async () => { session = null; try { sessionStorage.removeItem(key()); } catch (e) {} emit('SIGNED_OUT'); return { error: null }; },
     },

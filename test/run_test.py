@@ -39,9 +39,12 @@ with sync_playwright() as p:
 
         # Anmeldung als Superadmin
         pg.goto('http://127.0.0.1:8765/index.html#/login'); pg.wait_for_selector('form')
-        pg.fill('input[type=email]', 'bad@example.com'); pg.fill('input[type=password]', 'falsch123'); pg.click('button.btn')
+        check('Google- und Microsoft-Knopf', pg.locator('button:has-text("Google anmelden")').count() == 1 and pg.locator('button:has-text("Microsoft anmelden")').count() == 1)
+        pg.click('button:has-text("Microsoft anmelden")'); pg.wait_for_timeout(200)
+        check('Microsoft ruft Anbieter azure auf', pg.evaluate('window.__oauth') == 'azure')
+        pg.fill('input[type=email]', 'bad@example.com'); pg.fill('input[type=password]', 'falsch123'); pg.click('form button.btn')
         pg.wait_for_selector('#toast'); check('falsches Passwort wird abgewiesen', 'stimmt nicht' in pg.inner_text('#toast'))
-        pg.fill('input[type=email]', 'boss@example.com'); pg.fill('input[type=password]', 'geheim123'); pg.click('button.btn')
+        pg.fill('input[type=email]', 'boss@example.com'); pg.fill('input[type=password]', 'geheim123'); pg.click('form button.btn')
         pg.wait_for_url('**#/profile'); pg.wait_for_timeout(300)
         check('Admin-Link im Menü nach Login', pg.locator('#nav-list a', has_text='Admin').count() == 1)
         check('Admin-Link im Footer', pg.locator('#footer-links a').count() == 1)

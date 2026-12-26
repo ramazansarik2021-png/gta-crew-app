@@ -34,3 +34,9 @@ Die Datenbank selbst erzwingt sie (Row Level Security mit `module_on()`). Ist ei
 - Bilder werden per https-Link eingebunden, es gibt keinen Upload.
 - Das automatische Aufräumen abgelaufener Einträge braucht `pg_cron`. Ohne läuft alles, abgelaufene Watchpartys werden nur ausgeblendet.
 - Der Player-Schutz (Sandbox, Zwei-Klick) ist eine Hürde, kein Kopierschutz.
+
+## Anmeldung mit Google und Microsoft
+Die Knöpfe sind in der App. Damit sie funktionieren, richtet der Betreiber den Anbieter in Supabase ein
+(**Authentication → Sign In / Providers**, dort **Google** bzw. **Azure (Microsoft)** einschalten und Client-ID und Secret eintragen).
+Die Rückleit-Adresse (Callback URL) zeigt Supabase dort an, sie wird beim Anbieter eingetragen.
+Unter **Authentication → URL Configuration** muss die Adresse der Seite als Site URL und bei Redirect URLs stehen.

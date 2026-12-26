@@ -42,7 +42,7 @@ async function loadProfile() {
   let { data } = await G.sb.from('profiles').select('*').eq('id', G.user.id).maybeSingle();
   if (!data) {
     // Erster Besuch: Profil anlegen (ohne Trigger, damit andere Apps im selben Projekt unberührt bleiben)
-    const { error } = await G.sb.rpc('ensure_profile', { p_name: (G.user.user_metadata || {}).display_name || null });
+    const { error } = await G.sb.rpc('ensure_profile', { p_name: ((G.user.user_metadata || {}).display_name || (G.user.user_metadata || {}).full_name || (G.user.user_metadata || {}).name || '').slice(0, 30) || null });
     if (error) { notice(error.message, 'error'); await G.sb.auth.signOut(); return; }
     ({ data } = await G.sb.from('profiles').select('*').eq('id', G.user.id).maybeSingle());
   }
@@ -105,7 +105,7 @@ async function boot() {
   if (!window.supabase) { setupScreen('Die Supabase-Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung.'); return; }
   if (!cfg.url || /DEIN-/.test(cfg.url) || !cfg.anonKey || /DEIN-/.test(cfg.anonKey)) { setupScreen('In js/config.js fehlen noch URL und Schlüssel deines Supabase-Projekts.'); return; }
 
-  G.sb = window.supabase.createClient(cfg.url, cfg.anonKey, { db: { schema: 'gtac' } });
+  G.sb = window.supabase.createClient(cfg.url, cfg.anonKey, { db: { schema: 'gtac' }, auth: { flowType: 'pkce' } });
   try {
     G.settings = await q(G.sb.from('settings').select('*').eq('id', 1).single());
   } catch (e) {

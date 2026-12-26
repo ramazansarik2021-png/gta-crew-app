@@ -491,7 +491,18 @@ PAGES.login = {
       const email = h('input', { type: 'email', required: true, autocomplete: 'email' });
       const pass = h('input', { type: 'password', required: true, minlength: 8, autocomplete: registering ? 'new-password' : 'current-password' });
       const name = h('input', { required: true, minlength: 2, maxlength: 30, placeholder: 'Gamertag / Anzeigename' });
-      el.replaceChildren(h('form', {
+      const social = (provider, label) => h('button', {
+        class: 'btn btn--ghost', type: 'button',
+        onclick: () => act(async () => {
+          const { error } = await G.sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
+          if (error) throw new Error(error.message.includes('not enabled') || error.message.includes('Unsupported provider')
+            ? label + '-Anmeldung ist noch nicht aktiviert. Der Betreiber muss sie in Supabase einschalten.' : error.message);
+        }),
+      }, label + ' ' + (registering ? 'registrieren' : 'anmelden'));
+      el.replaceChildren(h('div', { class: 'stack card' },
+        h('p', { class: 'muted' }, 'Schnell: mit deinem Google- oder Microsoft-Konto'),
+        social('google', 'Google'), social('azure', 'Microsoft'),
+        h('p', { class: 'muted' }, 'oder mit E-Mail und Passwort:')), h('form', {
         class: 'stack card',
         onsubmit: (e) => {
           e.preventDefault();
