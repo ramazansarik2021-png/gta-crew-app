@@ -37,6 +37,7 @@ const MODULES = {
   apply: 'Bewerbungsformular',
   info: 'Infoseiten (Erste Schritte, Regeln, Ansprechpartner)',
   alerts: 'Ankündigungen',
+  timer: 'GTA Online Timer (Aufgaben & Wartezeiten)',
   login_google: 'Anmeldung mit Google (Knopf; Anbieter muss in Supabase eingerichtet sein)',
   login_microsoft: 'Anmeldung mit Microsoft (Knopf; Anbieter muss in Supabase eingerichtet sein)',
 };

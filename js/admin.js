@@ -51,6 +51,14 @@ const CONTENT = {
     title: 'Snapmatic', module: 'snapmatic', order: ['created_at', false], label: (r) => r.title,
     fields: [['title', 'Titel', 'text', { required: true, maxlength: 80 }], ['author', 'Fotograf', 'text', { maxlength: 40 }], ['image_url', 'Bild-Link (https)', 'url', { required: true }]],
   },
+  timer_tasks: {
+    title: 'Timer-Aufgaben', module: 'timer', order: ['sort', true], label: (r) => r.title + ' · ' + r.cooldown_minutes + ' Min · ' + r.category,
+    fields: [
+      ['title', 'Aufgabe', 'text', { required: true, maxlength: 80 }], ['category', 'Kategorie', 'text', { required: true, maxlength: 30 }],
+      ['cooldown_minutes', 'Wartezeit in Minuten (1 bis 10080)', 'number', { required: true, min: 1, max: 10080 }],
+      ['sort', 'Reihenfolge (kleiner = weiter oben)', 'number', {}], ['note', 'Hinweis', 'text', { maxlength: 200 }],
+    ],
+  },
   announcements: {
     title: 'Ankündigungen', module: 'alerts', order: ['created_at', false], label: (r) => r.title,
     fields: [['title', 'Titel', 'text', { required: true, maxlength: 100 }], ['body', 'Text', 'textarea', { maxlength: 500 }], ['expires_at', 'Läuft ab (leer = nie)', 'datetime', {}]],

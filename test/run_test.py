@@ -28,7 +28,7 @@ with sync_playwright() as p:
         tag = f'[{width}] '
         check(tag + 'Startseite mit Crew-Name', 'test crew' in pg.inner_text('.hero').lower())
         check(tag + 'Ticker sichtbar', 'Testmeldung' in pg.inner_text('#ticker'))
-        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'community', 'apply', 'info', 'login']:
+        for r in ['crew', 'heists', 'garage', 'wanted', 'snapmatic', 'timer', 'community', 'apply', 'info', 'login']:
             pg.goto(f'http://127.0.0.1:8765/index.html#/{r}'); pg.wait_for_timeout(250)
             if r == 'community': guest = pg.inner_text('main')
         check(tag + 'Gast sieht Community-Sperre', 'melde dich an' in guest.lower())
@@ -36,6 +36,13 @@ with sync_playwright() as p:
         check(tag + 'kein horizontales Scrollen', ov <= 1)
         if width == 390: 
             check(tag + 'keine JS-Fehler (mobil)', not errors); pg.close(); continue
+
+        pg.goto('http://127.0.0.1:8765/index.html#/timer'); pg.wait_for_selector('.card')
+        check('Timer: Gast sieht 2 Aufgaben bereit', pg.locator('.tag--ok').count() == 2)
+        pg.locator('.card', has_text='Cayo Finale').locator('button:has-text("Erledigt")').click(); pg.wait_for_timeout(300)
+        check('Timer: Aufgabe läuft (Gast, lokal gespeichert)', pg.locator('.countdown').count() == 1 and pg.locator('.tag--ok').count() == 1)
+        pg.reload(); pg.wait_for_selector('.card')
+        check('Timer: Stand bleibt nach Neuladen', pg.locator('.countdown').count() == 1)
 
         # Anmeldung als Superadmin
         pg.goto('http://127.0.0.1:8765/index.html#/login'); pg.wait_for_selector('form')
@@ -52,7 +59,7 @@ with sync_playwright() as p:
         # Module
         nav_before = pg.locator('#nav-list a').count()
         pg.goto('http://127.0.0.1:8765/index.html#/admin/modules'); pg.wait_for_selector('.switch-list')
-        check('17 Modul-Schalter', pg.locator('.switch-list input').count() == 17)
+        check('18 Modul-Schalter', pg.locator('.switch-list input').count() == 18)
         pg.locator('.switch-list label', has_text='Most Wanted').locator('input').uncheck(); pg.wait_for_timeout(200)
         check('Wanted-Modul aus: Menü schrumpft', pg.locator('#nav-list a').count() == nav_before - 1)
         pg.locator('.switch-list label', has_text='Crew-Fuhrpark').locator('input').uncheck(); pg.wait_for_timeout(200)

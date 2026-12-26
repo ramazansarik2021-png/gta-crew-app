@@ -683,3 +683,53 @@ end $$;
 -- 10. API freigeben (einmalig, Dashboard): Project Settings -> Data API -> Exposed schemas
 --     "gtac" zur Liste hinzufügen (die vorhandenen Einträge behalten!).
 -- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- 11. GTA Online Timer (Aufgaben mit Wartezeit)
+-- ---------------------------------------------------------------------
+create table if not exists gtac.timer_tasks (
+  id               uuid primary key default gen_random_uuid(),
+  title            text not null check (char_length(title) between 1 and 80),
+  category         text not null default 'Allgemein' check (char_length(category) between 1 and 30),
+  cooldown_minutes int not null check (cooldown_minutes between 1 and 10080),
+  note             text not null default '' check (char_length(note) <= 200),
+  sort             int not null default 100,
+  created_at       timestamptz not null default now()
+);
+
+create table if not exists gtac.timer_done (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references gtac.profiles (id) on delete cascade,
+  task_id   uuid not null references gtac.timer_tasks (id) on delete cascade,
+  done_at   timestamptz not null default now(),
+  unique (user_id, task_id)
+);
+
+alter table gtac.timer_tasks enable row level security;
+alter table gtac.timer_done  enable row level security;
+
+drop policy if exists content_read on gtac.timer_tasks;
+create policy content_read on gtac.timer_tasks for select
+  using (gtac.module_on('timer') or gtac.is_admin());
+drop policy if exists content_admin on gtac.timer_tasks;
+create policy content_admin on gtac.timer_tasks for all
+  using (gtac.is_admin()) with check (gtac.is_admin());
+
+drop policy if exists done_own on gtac.timer_done;
+create policy done_own on gtac.timer_done for all
+  using (user_id = auth.uid() and gtac.module_on('timer'))
+  with check (user_id = auth.uid() and gtac.module_on('timer'));
+
+grant select on gtac.timer_tasks to anon, authenticated;
+grant insert, update, delete on gtac.timer_tasks to authenticated;
+grant select, insert, update, delete on gtac.timer_done to authenticated;
+
+update gtac.settings set modules = modules || '{"timer": true}'::jsonb where id = 1;
+
+insert into gtac.timer_tasks (title, category, cooldown_minutes, note, sort)
+select * from (values
+  ('Tägliche Aufgaben erledigen', 'Täglich', 1440, 'Beispielwert: Zeit im Admin-Bereich anpassen.', 10),
+  ('Cayo-Perico-Finale', 'Heists', 144, 'Beispielwert: Zeit im Admin-Bereich anpassen.', 20),
+  ('Nachtclub-Tresor leeren', 'Geschäfte', 48, 'Beispielwert: Zeit im Admin-Bereich anpassen.', 30)
+) as v (title, category, cooldown_minutes, note, sort)
+where not exists (select 1 from gtac.timer_tasks);

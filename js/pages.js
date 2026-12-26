@@ -5,6 +5,7 @@
 const NAV = [
   { route: 'crew', title: 'Crew', text: 'Wer bei uns fährt, fliegt und hackt.', modules: ['members', 'leaderboard'], color: '#1f6f45' },
   { route: 'heists', title: 'Heists', text: 'Eintragen, Rolle wählen, Beute aufteilen.', modules: ['heists', 'calc'], color: '#8a6d0b' },
+  { route: 'timer', title: 'Timer', text: 'Was ist erledigt, was ist wieder bereit?', modules: ['timer'], color: '#a5481a' },
   { route: 'garage', title: 'Fuhrpark', text: 'Die Garagen unserer Mitglieder.', modules: ['garage'], color: '#1d5b86' },
   { route: 'wanted', title: 'Wanted', text: 'Offene Kopfgelder der Crew.', modules: ['wanted'], color: '#8e2b22' },
   { route: 'snapmatic', title: 'Snapmatic', text: 'Die besten Aufnahmen aus Los Santos.', modules: ['snapmatic'], color: '#5d2f82' },
@@ -544,5 +545,57 @@ PAGES.profile = {
           },
         }, field('Anzeigename', name), field('Plattform', platform, 'Wichtig für den Fahrzeug-Verleih: Ausleihen geht nur mit gleicher Plattform.'), h('button', { class: 'btn' }, 'Speichern')),
         h('button', { class: 'btn btn--ghost', type: 'button', style: 'margin-top:14px', onclick: () => G.sb.auth.signOut() }, 'Abmelden')));
+  },
+};
+
+
+/* ------------------------------------------------------- GTA Online Timer */
+const LOCAL_TIMER_KEY = 'gtac_timer';
+function localDone() { try { return JSON.parse(localStorage.getItem(LOCAL_TIMER_KEY) || '{}'); } catch (e) { return {}; } }
+function saveLocalDone(map) { try { localStorage.setItem(LOCAL_TIMER_KEY, JSON.stringify(map)); } catch (e) { notice('Der Browser erlaubt kein Speichern.', 'error'); } }
+
+PAGES.timer = {
+  title: 'GTA Online Timer', text: NAV.find((n) => n.route === 'timer').text,
+  async run(el, arg, redraw) {
+    const tasks = await q(G.sb.from('timer_tasks').select('*').order('sort').order('title'));
+    const loggedIn = !!G.user && !!G.profile;
+    const done = {};
+    if (loggedIn) (await q(G.sb.from('timer_done').select('*').eq('user_id', G.user.id))).forEach((d) => { done[d.task_id] = d.done_at; });
+    else Object.assign(done, localDone());
+
+    const markDone = async (task) => {
+      if (loggedIn) await q(G.sb.from('timer_done').upsert({ user_id: G.user.id, task_id: task.id, done_at: nowIso() }, { onConflict: 'user_id,task_id' }));
+      else { const m = localDone(); m[task.id] = nowIso(); saveLocalDone(m); }
+    };
+    const reset = async (task) => {
+      if (loggedIn) await q(G.sb.from('timer_done').delete().eq('user_id', G.user.id).eq('task_id', task.id));
+      else { const m = localDone(); delete m[task.id]; saveLocalDone(m); }
+    };
+    const readyAt = (task) => (done[task.id] ? new Date(done[task.id]).getTime() + task.cooldown_minutes * 60000 : 0);
+    const isReady = (task) => readyAt(task) <= Date.now();
+
+    const ready = tasks.filter(isReady).length;
+    const summary = h('p', { class: 'notice' }, tasks.length
+      ? '✅ ' + ready + ' bereit · ⏳ ' + (tasks.length - ready) + ' wartet noch'
+      : 'Noch keine Aufgaben angelegt.');
+
+    const categories = [...new Set(tasks.map((t) => t.category))];
+    const card = (task) => {
+      const ok = isReady(task);
+      return h('article', { class: 'card' },
+        h('span', { class: 'tag tag--' + (ok ? 'ok' : 'laeuft') }, ok ? 'Bereit' : 'Wartet'),
+        h('h3', null, task.title),
+        h('p', { class: 'muted' }, 'Wartezeit: ' + (task.cooldown_minutes >= 60 ? Math.floor(task.cooldown_minutes / 60) + ' Std ' + (task.cooldown_minutes % 60 ? task.cooldown_minutes % 60 + ' Min' : '') : task.cooldown_minutes + ' Min')),
+        ok ? (done[task.id] ? h('p', null, 'Zuletzt erledigt: ' + fmtDate(done[task.id])) : h('p', { class: 'muted' }, 'Noch nie erledigt.'))
+          : h('p', null, 'Wieder bereit in ', countdown(new Date(readyAt(task)).toISOString(), redraw)),
+        task.note ? h('p', { class: 'muted' }, task.note) : null,
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', type: 'button', onclick: () => act(() => markDone(task), 'Als erledigt gemerkt.', redraw) }, ok ? '✔ Erledigt' : '↻ Neu starten'),
+          done[task.id] ? h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => act(() => reset(task), 'Zurückgesetzt.', redraw) }, 'Zurücksetzen') : null));
+    };
+
+    el.replaceChildren(summary,
+      loggedIn ? null : h('p', { class: 'muted' }, 'Ohne Anmeldung speichert dein Browser den Stand nur auf diesem Gerät. Mit Anmeldung ist er überall gleich.'),
+      categories.map((c) => [h('h2', { style: 'margin-top:28px' }, c), h('div', { class: 'grid' }, tasks.filter((t) => t.category === c).map(card))]));
   },
 };
